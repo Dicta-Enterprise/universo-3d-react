@@ -392,6 +392,7 @@ export default function Home() {
                     key={`${secuencia.index}-${secuencia.startY}`}
                     startY={secuencia.startY}
                     rutaBase={secuencia.url}
+                    etapaIndex={secuencia.index}
                     cardsLayerRef={cardsLayerRef}
                     demoLayerRef={demoLayerRef}
                 />

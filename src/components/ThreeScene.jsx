@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { useNavigate } from 'react-router-dom';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
-
+import { getCharacterScale3D } from '../utils/responsive3D.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer';
 import { getJourney, altoViaje, VIAJE_Y, rangoInicial, unidad, TOTAL_U } from './journey';
 import { reproducirClic, reproducirMotor, detenerMotor } from './sonidos'; // efectos de sonido // línea de tiempo compartida con SpaceJourney.jsx
@@ -362,68 +362,133 @@ const ThreeScene = forwardRef(function ThreeScene({ onLoad, onPlanetTransform, e
         // carita de mascota) -- mientras tanto se usa el mismo astronauta de muestra del demo de
         // personalización de color (DemoTrajeAstronauta.jsx), con un color distinto cada uno nada
         // más para distinguirlos. Cambiar ASTRONAUTA_FLOTANTE_URL cuando llegue el definitivo.
-        const ASTRONAUTA_FLOTANTE_URL = '/assets/demo/astronauta-ejemplo-placeholder.glb';
+                // --- 4 personajes flotando ---
+        const CONFIG_PERSONAJES = [
+            {
+                nombre: 'Papa',
+                url: '/assets/demo/papaMD.glb',
+                animacion: 'Float_1',
+                color: 0xffffff,
+            },
+            {
+                nombre: 'Hijo',
+                url: '/assets/demo/hijoMD.glb',
+                animacion: 'Float_3',
+                color: 0xffffff,
+            },
+            {
+                nombre: 'Mama',
+                url: '/assets/demo/mamaMD.glb',
+                animacion: 'Float_1',
+                color: 0xffffff,
+            },
+            {
+                nombre: 'Hija',
+                url: '/assets/demo/hijaMD.glb',
+                animacion: 'Float_4',
+                color: 0xffffff,
+            },
+        ];
+
         const astronautasFlotantes = [];
-        const ASTRONAUTAS_COLORES = [0x60a5fa, 0xfb7185, 0x4ade80, 0xfbbf24]; // provisional, no son los colores finales de las mascotas
-        // Posiciones FINALES en coordenadas de PANTALLA (NDC -1..1), tomadas del Figma (Frame 74):
-        //   0 = arriba-izquierda, 1 = arriba-derecha, 2 = abajo-izquierda, 3 = abajo-derecha.
-        // Quedan fuera del bloque central (título, campo, botones y guía). Se convierten al mundo 3D en
-        // CADA frame con screenToWorld (la cámara se mueve con el scroll), así la composición no se desplaza.
+        const mezcladoresPersonajes = [];
+        const relojPersonajes = new THREE.Clock();
+
         const ASTRONAUTAS_NDC_PC = [
-            { x: -0.46, y: 0.36 }, { x: 0.29, y: 0.64 }, { x: -0.65, y: -0.40 }, { x: 0.73, y: -0.32 },
+            { x: -0.46, y: 0.36 },
+            { x: 0.29, y: 0.64 },
+            { x: -0.65, y: -0.40 },
+            { x: 0.73, y: -0.32 },
         ];
+
         const ASTRONAUTAS_NDC_MOVIL = [
-            { x: -0.55, y: 0.72 }, { x: 0.6, y: 0.62 }, { x: -0.62, y: -0.78 }, { x: 0.62, y: -0.8 },
+            { x: -0.55, y: 0.72 },
+            { x: 0.6, y: 0.62 },
+            { x: -0.62, y: -0.78 },
+            { x: 0.62, y: -0.8 },
         ];
-        // Desde dónde entran: fuera de la pantalla, hacia el borde/esquina que les corresponde (flechas del Figma)
+
         const ASTRONAUTAS_ENTRADA_NDC = [
-            { x: -1.6, y: 0.9 }, { x: 1.2, y: 1.7 }, { x: -1.6, y: -1.2 }, { x: 1.6, y: -1.2 },
+            { x: -1.6, y: 0.9 },
+            { x: 1.2, y: 1.7 },
+            { x: -1.6, y: -1.2 },
+            { x: 1.6, y: -1.2 },
         ];
-        const ASTRONAUTAS_RETRASO_MS = [0, 350, 700, 1050]; // entrada escalonada
+
+        const ASTRONAUTAS_RETRASO_MS = [0, 350, 700, 1050];
         const ASTRONAUTAS_ENTRADA_MS = 1800;
         const ASTRONAUTAS_SALIDA_MS = 700;
-        // Flote en gravedad cero: cada uno con su propio ritmo (fx, fy), alcance (ax, ay) e inclinación
-        // (rx, ry, rz en radianes). Son oscilaciones leves, nunca giros completos.
+
         const ASTRONAUTAS_FLOTE = [
             { fx: 0.00031, fy: 0.00042, ax: 0.30, ay: 0.26, rx: 0.06, ry: 0.35, rz: 0.10 },
             { fx: 0.00026, fy: 0.00036, ax: 0.36, ay: 0.30, rx: 0.07, ry: 0.30, rz: 0.08 },
             { fx: 0.00034, fy: 0.00029, ax: 0.26, ay: 0.34, rx: 0.05, ry: 0.40, rz: 0.12 },
             { fx: 0.00023, fy: 0.00039, ax: 0.32, ay: 0.28, rx: 0.08, ry: 0.28, rz: 0.09 },
         ];
+
         const ASTRONAUTA_TARGET_Z = -4;
         const astroReducirMov = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-        const astroSuave = (x) => 1 - Math.pow(1 - x, 3); // easeOutCubic
+        const astroSuave = (x) => 1 - Math.pow(1 - x, 3);
 
-        new GLTFLoader().load(
-            ASTRONAUTA_FLOTANTE_URL,
-            (gltf) => {
-                ASTRONAUTAS_NDC_PC.forEach((_, i) => {
-                    const clon = gltf.scene.clone(true);
-                    clon.traverse((child) => {
-                        if (child.isMesh && child.material) {
-                            child.material = child.material.clone();
-                            child.material.color.set(ASTRONAUTAS_COLORES[i]);
-                        }
-                    });
-                    clon.scale.setScalar(window.innerWidth <= 700 ? 0.55 : 0.85); // misma escala de siempre
-                    clon.visible = false;
-                    clon.userData.fase = Math.random() * Math.PI * 2;
-                    clon.userData.e = 0;       // presencia 0 (fuera) .. 1 (en su sitio)
-                    clon.userData.inicio = 0;  // cuándo empieza a entrar (ms)
-                    scene.add(clon);
-                    astronautasFlotantes.push(clon);
-                });
-            },
-            undefined,
-            (error) => console.error('Astronautas flotantes: no se pudo cargar el modelo de muestra.', error),
-        );
+        const ESCALAS_ASTRONAUTAS = {
+    mobile: 1.00,
+    tablet: 1.35,
+    desktop: 1.15,
+};
+        const loaderPersonajes = new GLTFLoader();
 
+        CONFIG_PERSONAJES.forEach((config, i) => {
+            loaderPersonajes.load(
+                config.url,
+                (gltf) => {
+                    const personaje = gltf.scene;
+
+                     personaje.scale.setScalar(
+                        getCharacterScale3D(ESCALAS_ASTRONAUTAS)
+                    );
+                    personaje.visible = false;
+                    personaje.userData.fase = Math.random() * Math.PI * 2;
+                    personaje.userData.e = 0;
+                    personaje.userData.inicio = 0;
+                    personaje.userData.nombre = config.nombre;
+
+                    scene.add(personaje);
+                    astronautasFlotantes[i] = personaje;
+
+                    const clip = gltf.animations.find(
+                        (animacion) => animacion.name === config.animacion
+                    );
+                    if (clip) {
+    const mixer = new THREE.AnimationMixer(personaje);
+
+    // Evitar que Float_3 sobrescriba la posición del astronauta.
+    const clipAjustado = clip.clone();
+    clipAjustado.tracks = clipAjustado.tracks.filter(
+        (track) => track.name !== 'Root.position'
+    );
+
+    const action = mixer.clipAction(clipAjustado);
+    action.play();
+
+    mezcladoresPersonajes.push(mixer);
+} else {
+                        console.warn(
+                            `No se encontró la animación ${config.animacion} en ${config.nombre}`
+                        );
+                    }
+                },
+                undefined,
+                (error) => {
+                    console.error(`No se pudo cargar ${config.nombre}:`, error);
+                }
+            );
+        });
         let astronautasEstabanActivos = false;
         let astroUltimoMs = performance.now();
 
         // Un solo punto de actualización (lo llama el bucle de animación que ya existe; no hay otro bucle)
         function actualizarAstronautasFlotantes() {
-            if (astronautasFlotantes.length === 0) return; // todavía cargando
+           if (!astronautasFlotantes.some(Boolean)) return;
             const activo = mostrarAstronautasRef.current;
             const ahora = performance.now();
             const dtMs = Math.min(ahora - astroUltimoMs, 100);
@@ -449,6 +514,8 @@ const ThreeScene = forwardRef(function ThreeScene({ onLoad, onPlanetTransform, e
                 const k = astroSuave(ud.e);
                 const base = screenToWorld(destinos[i].x, destinos[i].y, ASTRONAUTA_TARGET_Z);
                 const fuera = screenToWorld(ASTRONAUTAS_ENTRADA_NDC[i].x, ASTRONAUTAS_ENTRADA_NDC[i].y, ASTRONAUTA_TARGET_Z);
+                if (i === 1) {
+}
                 a.position.copy(base).lerp(fuera, 1 - k);
 
                 // Flote: su amplitud crece al terminar de entrar (sin tirón)
@@ -1272,6 +1339,10 @@ const ThreeScene = forwardRef(function ThreeScene({ onLoad, onPlanetTransform, e
             animateParticles();
             actualizarEstrellasAlternas();
             actualizarAstronautasFlotantes();
+            // Actualizar las animaciones propias de cada personaje
+const deltaPersonajes = Math.min(relojPersonajes.getDelta(), 0.1);
+mezcladoresPersonajes.forEach((mixer) => mixer.update(deltaPersonajes));
+
             notificarTransformPlaneta();
             // Tiempo global para las animaciones
             const time = performance.now() * 0.001;
@@ -1295,6 +1366,17 @@ const ThreeScene = forwardRef(function ThreeScene({ onLoad, onPlanetTransform, e
                 function handleResize() {
             const width = window.innerWidth;
             const height = window.innerHeight;
+            // Actualizar el tamaño de los astronautas según el dispositivo.
+const escalaAstronautas = getCharacterScale3D(
+    ESCALAS_ASTRONAUTAS,
+    width
+);
+
+astronautasFlotantes.forEach((personaje) => {
+    if (personaje) {
+        personaje.scale.setScalar(escalaAstronautas);
+    }
+});
             renderer.setSize(width, height);
             camera.aspect = width / height;
             camera.updateProjectionMatrix();
@@ -1325,6 +1407,30 @@ const ThreeScene = forwardRef(function ThreeScene({ onLoad, onPlanetTransform, e
         // huérfanos corriendo para siempre, duplicando cámaras/cohetes "fantasma".
         return () => {
             cancelAnimationFrame(animationFrameId);
+            // Limpiar animaciones y recursos de los personajes
+            //Esto libera los recursos geométricos, materiales y mezcladores de los cuatro personajes.
+mezcladoresPersonajes.forEach((mixer) => {
+    mixer.stopAllAction();
+    mixer.uncacheRoot(mixer.getRoot());
+});
+
+astronautasFlotantes.forEach((personaje) => {
+    if (!personaje) return;
+
+    scene.remove(personaje);
+
+    personaje.traverse((objeto) => {
+        if (objeto.isMesh) {
+            objeto.geometry?.dispose();
+
+            if (Array.isArray(objeto.material)) {
+                objeto.material.forEach((material) => material.dispose());
+            } else {
+                objeto.material?.dispose();
+            }
+        }
+    });
+});
             window.removeEventListener('mousemove', handleHover);
             window.removeEventListener('click', handleClick);
             window.removeEventListener('scroll', handleScrollEvent);

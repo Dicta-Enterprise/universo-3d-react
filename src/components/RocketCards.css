@@ -137,7 +137,19 @@
     width: auto;
     object-fit: contain; 
 }
-
+.personaje-tarjeta-3d {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+.rocket-card__character-space .personaje-tarjeta-3d canvas {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: 100%;
+    height: 100%;
+}
 .rocket-card__button {
     background-color: var(--card-primary);
     color: #333;
@@ -229,6 +241,7 @@
    y los botones "Elegir" más separados, como en el diseño.
    ========================================================================== */
 @media (max-width: 600px) {
+
     .rocket-cards {
         --card-w: min(26vw, 190px);
         --card-gap: 3.2vw;
@@ -261,6 +274,16 @@
     .rocket-card__button {
         font-size: max(0.8rem, calc(var(--card-w) * 0.12));
         padding: calc(var(--card-w) * 0.07) calc(var(--card-w) * 0.26);
+    }
+        /* Reducir ligeramente los astronautas en celular */
+    .rocket-card__character-space .astronauta-img {
+        max-height: 90%;
+        max-width: 90%;
+    }
+        /* Reducir el modelo 3D del Padre solo en celular */
+    .rocket-card--padre .personaje-tarjeta-3d {
+        transform: scale(0.85);
+        transform-origin: center bottom;
     }
 }
 

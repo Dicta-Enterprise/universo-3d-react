@@ -30,6 +30,21 @@
     background-position: 50% var(--frutia-y);   /* recorte a la cara: sube el número para subir la imagen */
     box-shadow: 0 0 14px rgba(51, 255, 102, 0.45);
 }
+.viaje-frutia__avatar--3d {
+    position: relative;
+    overflow: hidden;
+    background-image: none;
+}
+
+.viaje-frutia__avatar--3d .personaje-tarjeta-3d {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+}
 .viaje-frutia__globo {
     position: relative;
     box-sizing: border-box;

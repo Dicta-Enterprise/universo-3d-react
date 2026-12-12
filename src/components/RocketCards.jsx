@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useRef, useCallback, useImperativeHandle, forwardRef } from 'react';
 import { createPortal } from 'react-dom';
 import './RocketCards.css';
+import PersonajeTarjeta3D from './PersonajeTarjeta3D';
 import { bloquearScroll, liberarScroll } from './bloqueoScroll';
 import { reproducirTecla, detenerEscritura } from './sonidos';
 import { VELOCIDAD_ESCRITURA_MS } from './escritura';
 
 // ============================================================================================
 // >>> IMAGEN DEL INTERIOR DE LA NAVE <<<
-// Coloca el archivo definitivo en:   public/assets/nave/nave-interior.webp
+// Coloca el archivo definitivo en:   public/assets/nave/-interior.webp
 // (se sirve como /assets/nave/nave-interior.webp, igual que /assets/nino-astronauta.webp).
 // Si usas otro nombre o formato (.png, .jpg), cambia SOLO esta constante, o pásala como
 // propiedad:  <RocketCards shipInteriorImage="/assets/nave/otra.png" />
@@ -209,7 +210,10 @@ const RocketCards = forwardRef(function RocketCards(
                             }}
                         >
                             {/* data-rocket-card: ThreeScene ancla el cohete 3D de este índice al borde superior de esta tarjeta */}
-                            <div className="rocket-card" data-rocket-card={index}>
+                            <div
+    className={`rocket-card ${card.id === 'padre' ? 'rocket-card--padre' : ''}`}
+    data-rocket-card={index}
+>
                                 <h3 className="rocket-card__title">{card.title}</h3>
                                 
                                 <div className="rocket-card__bubble">
@@ -217,20 +221,46 @@ const RocketCards = forwardRef(function RocketCards(
                                 </div>
                                 
                                 <div className="rocket-card__character-space">
-                                    <img src={card.img} alt={`Astronauta ${card.title}`} className="astronauta-img" />
-                                </div>
-                            </div>
-                            
-                            <a 
-                                href={card.url} 
-                                className="rocket-card__button"
-                                onClick={(e) => handleElegirClick(e, index)}
-                            >
-                                Elegir
-                            </a>
-                        </div>
-                    ))}
+{card.id === 'nino' ? (
+    <PersonajeTarjeta3D
+        modelo="/assets/demo/hijaMD.glb"
+        animacion="Wave"
+         zoom={0.8}
+         desplazamientoY={-0.20}
+    />
+) : card.id === 'joven' ? (
+    <PersonajeTarjeta3D
+        modelo="/assets/demo/hijoMD.glb"
+        animacion="Wave"
+         zoom={0.9}
+         desplazamientoY={-0.10}
+    />
+) : card.id === 'padre' ? (
+    <PersonajeTarjeta3D
+        modelo="/assets/demo/papaMD.glb"
+        animacion="Saludo"
+        zoom={0.9}
+    />
+) : (
+    <img
+        src={card.img}
+        alt={`Astronauta ${card.title}`}
+        className="astronauta-img"
+    />
+)}
                 </div>
+            </div>
+
+            <a
+                href={card.url}
+                className="rocket-card__button"
+                onClick={(e) => handleElegirClick(e, index)}
+            >
+                Elegir
+            </a>
+        </div>
+    ))}
+</div>
 
                 {/* Guía de scroll (después de cerrar el modal). Va posicionada en absoluto, así no
                     mueve las tarjetas; se oculta cuando empieza la animación del cohete. */}

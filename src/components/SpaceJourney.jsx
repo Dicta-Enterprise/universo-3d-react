@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import './SpaceJourney.css';
 import { getJourney } from './journey';
+import PersonajeTarjeta3D from './PersonajeTarjeta3D';
 
 // ============================================================================================
 // Capas HTML de la secuencia: Frutia + globo y el fundido final que lleva a la
@@ -12,7 +13,7 @@ import { getJourney } from './journey';
 const FRUTIA_IMG = '/assets/nino-astronauta.webp';          // ilustración que ya existe (la del niño); se recorta a la cara
 const MENSAJE_FRUTIA = 'Hemos detectado cuatro galaxias. Cada una esconde desafíos diferentes. ¿Por cuál comenzamos?';
 
-export default function SpaceJourney({ startY, rutaBase, cardsLayerRef, demoLayerRef }) {
+export default function SpaceJourney({ startY, rutaBase, etapaIndex, cardsLayerRef, demoLayerRef }) {
     const frutiaRef = useRef(null);
     const estrellasRef = useRef(null);
     const fundidoRef = useRef(null);
@@ -79,7 +80,20 @@ export default function SpaceJourney({ startY, rutaBase, cardsLayerRef, demoLaye
             </div>
 
             <div className="viaje-frutia" ref={frutiaRef} style={{ '--frutia-img': `url(${FRUTIA_IMG})` }}>
-                <div className="viaje-frutia__avatar" role="img" aria-label="Frutia" />
+                <div
+    className={`viaje-frutia__avatar ${etapaIndex === 0 ? 'viaje-frutia__avatar--3d' : ''}`}
+    role="img"
+    aria-label="Frutia"
+>
+    {etapaIndex === 0 && (
+        <PersonajeTarjeta3D
+    modelo="/assets/demo/hijaMD.glb"
+    animacion="Talk_Face_Cabeza"
+    zoom={6}
+      encuadreY={-0.80}
+/>
+    )}
+</div>
                 <div className="viaje-frutia__globo"><p>{MENSAJE_FRUTIA}</p></div>
             </div>
 
