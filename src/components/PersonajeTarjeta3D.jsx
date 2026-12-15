@@ -6,8 +6,11 @@ export default function PersonajeTarjeta3D({
     modelo = '/assets/demo/hijoMD.glb',
     animacion = 'Wave',
     zoom = 1,
-    encuadreY = 0,
+     encuadreY = 0,
     desplazamientoY = 0,
+    escalaMovil = 1,
+        escalaTablet = 1,
+            anchoX = 1,
 }) {
     const canvasRef = useRef(null);
 
@@ -118,12 +121,29 @@ camara.lookAt(0, encuadreY, 0);
                 const dimensiones = caja.getSize(new THREE.Vector3());
                 const centro = caja.getCenter(new THREE.Vector3());
 
-                 if (dimensiones.y > 0) {
-    const escala = 1.00 / dimensiones.y;
-    personaje.scale.setScalar(escala);
+       if (dimensiones.y > 0) {
+    const escalaBase = 1.00 / dimensiones.y;
+    const anchoPantalla = window.innerWidth;
+
+const factorEscala = anchoPantalla <= 600
+    ? escalaMovil
+    : anchoPantalla <= 1024
+        ? escalaTablet
+        : 1;
+    const escala = escalaBase * factorEscala;
+
+    personaje.scale.set(
+    escala * anchoX,
+    escala,
+    escala
+);
+
+    const posicionYOriginal = -centro.y * escalaBase - 0.30 + desplazamientoY;
+    const posicionY = posicionYOriginal + caja.min.y * escalaBase * (1 - factorEscala);
+
     personaje.position.set(
-        -centro.x * escala,
-        -centro.y * escala-0.30+ desplazamientoY,
+        -centro.x * escala * anchoX,
+        posicionY,
         -centro.z * escala
     );
 }
@@ -191,7 +211,7 @@ camara.lookAt(0, encuadreY, 0);
 
             renderer.dispose();
         };
-    }, [modelo, animacion, zoom, encuadreY, desplazamientoY]);
+}, [modelo, animacion, zoom, encuadreY, desplazamientoY, escalaMovil, escalaTablet, anchoX]);
 
     return (
         <canvas

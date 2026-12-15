@@ -225,21 +225,27 @@ const RocketCards = forwardRef(function RocketCards(
     <PersonajeTarjeta3D
         modelo="/assets/demo/hijaMD.glb"
         animacion="Wave"
-         zoom={0.8}
-         desplazamientoY={-0.20}
+        zoom={0.8}
+        desplazamientoY={-0.30}
+        escalaMovil={0.90}
     />
 ) : card.id === 'joven' ? (
     <PersonajeTarjeta3D
         modelo="/assets/demo/hijoMD.glb"
         animacion="Wave"
-         zoom={0.9}
-         desplazamientoY={-0.10}
+        zoom={0.9}
+        escalaMovil={1}
+        escalaTablet={1.20}
+        desplazamientoY={-0.10}
     />
 ) : card.id === 'padre' ? (
     <PersonajeTarjeta3D
         modelo="/assets/demo/papaMD.glb"
         animacion="Saludo"
         zoom={0.9}
+        escalaMovil={0.95}
+        escalaTablet={1.15}
+        anchoX={1.20}
     />
 ) : (
     <img

@@ -282,7 +282,7 @@
     }
         /* Reducir el modelo 3D del Padre solo en celular */
     .rocket-card--padre .personaje-tarjeta-3d {
-        transform: scale(0.85);
+        transform: scale(0.80);
         transform-origin: center bottom;
     }
 }
@@ -311,7 +311,11 @@
         font-size: 0.75rem;
     }
 }
-
+/* Reducir un poco más el personaje Joven */
+.rocket-card-wrapper:nth-child(2) .personaje-tarjeta-3d {
+    transform: scale(0.90);
+    transform-origin: center bottom;
+}
 /* ==========================================================================
    Guía de scroll: "Desliza para seguir la exploración ↓"
    Va dentro de .rocket-cards (position: fixed) con posición absoluta, así no mueve las tarjetas.
