@@ -1,6 +1,6 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import datagalaxia from '../data';                       // src/pages/data.js: galaxias y planetas (los de siempre)
 import FondoUniverso from '../../components/FondoUniverso';
 import ControlesSuperiores from '../../components/ControlesSuperiores';
@@ -24,10 +24,42 @@ import './GalaxiaInterior.css';
 // Ingresar a un planeta usa la misma navegación de siempre: ir a su `planetUrl`.
 // ============================================================================================
 
-// Posición de cada planeta del carrusel, como fracción del ancho del carrusel (medida en Figma)
-// Laterales más pequeños y con la misma separación (0.06 del ancho) entre el borde del central y cada lateral
-const X_PLANETAS = [0.2225, 0.5, 0.7775];
-const DIAMETRO_PLANETAS = [0.16, 0.275, 0.16];
+// Disposición del carrusel según el tamaño de pantalla (todo en fracciones del ancho del carrusel):
+//   movil     (<900px): 3 planetas (como el Figma del celular)
+//   escritorio (>=900px): hasta 9 planetas en fila, el central más grande (como el Figma de PC)
+//   halfMax: planetas visibles a cada lado del central | dLado / dCentro: diámetros | hueco: separación entre bordes
+//   alto: alto del carrusel (debe dar espacio al acercamiento del central) | sep: separación planeta -> etiqueta
+const MODOS = {
+    movil: { halfMax: 1, dLado: 0.16, dCentro: 0.275, hueco: 0.06, alto: 0.375, sep: 0.026 },
+    escritorio: { halfMax: 4, dLado: 0.085, dCentro: 0.12, hueco: 0.0125, alto: 0.16, sep: 0.012 },
+};
+const BREAKPOINT_ESCRITORIO = '(min-width: 900px)';
+const MAX_PLANETAS = 9;            // mallas 3D que se crean (el máximo que cabe en escritorio)
+const INTERVALO_AUTO_MS = 5000;    // el carrusel avanza solo cada 5 s (si la persona elige uno a mano, la cuenta se reinicia)
+
+// Posición (x) y diámetro (d) de cada planeta visible, de izquierda a derecha
+const calcularDisposicion = (modo, half) => {
+    const { dLado, dCentro, hueco } = MODOS[modo];
+    const xs = [];
+    const ds = [];
+    for (let j = -half; j <= half; j++) {
+        const a = Math.abs(j);
+        if (a === 0) { xs.push(0.5); ds.push(dCentro); continue; }
+        xs.push(0.5 + Math.sign(j) * (dCentro / 2 + hueco + dLado / 2 + (a - 1) * (dLado + hueco)));
+        ds.push(dLado);
+    }
+    return { xs, ds };
+};
+const useModo = () => {
+    const [escritorio, setEscritorio] = useState(() => window.matchMedia(BREAKPOINT_ESCRITORIO).matches);
+    useEffect(() => {
+        const mq = window.matchMedia(BREAKPOINT_ESCRITORIO);
+        const cambio = () => setEscritorio(mq.matches);
+        mq.addEventListener('change', cambio);
+        return () => mq.removeEventListener('change', cambio);
+    }, []);
+    return escritorio ? 'escritorio' : 'movil';
+};
 const ZOOM_INGRESAR = 1.3;     // el planeta central crece hasta esta escala al ingresar (como el acercamiento de siempre)
 const DURACION_INGRESAR_MS = 1000; // y a los 1000 ms se pasa a la página del planeta (igual que antes)
 
@@ -51,11 +83,11 @@ const leerFicha = (texto) => {
 // --------------------------------------------------------------------------------------------
 // Tres esferas 3D (anterior / actual / siguiente) en un canvas transparente que ocupa el carrusel
 // --------------------------------------------------------------------------------------------
-const PlanetasCarrusel = forwardRef(function PlanetasCarrusel({ texturas }, refControl) {
+const PlanetasCarrusel = forwardRef(function PlanetasCarrusel({ texturas, xs, ds, centro }, refControl) {
     const montaje = useRef(null);
     const motor = useRef(null);
-    const ultimas = useRef(texturas);
-    ultimas.current = texturas;
+    const ultimas = useRef({ texturas, xs, ds, centro });
+    ultimas.current = { texturas, xs, ds, centro };
 
     useEffect(() => {
         const cont = montaje.current;
@@ -73,7 +105,7 @@ const PlanetasCarrusel = forwardRef(function PlanetasCarrusel({ texturas }, refC
         scene.add(sol);
 
         const geometria = new THREE.SphereGeometry(1, 48, 48);
-        const mallas = [0, 1, 2].map(() => {
+        const mallas = Array.from({ length: MAX_PLANETAS }, () => {
             const malla = new THREE.Mesh(geometria, new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }));
             malla.visible = false;
             scene.add(malla);
@@ -92,8 +124,8 @@ const PlanetasCarrusel = forwardRef(function PlanetasCarrusel({ texturas }, refC
         };
 
         const estado = { w: 1, h: 1, zoomInicio: null };
-        const aplicar = (rutas) => rutas.forEach((ruta, i) => {
-            const malla = mallas[i];
+        const aplicar = (rutas) => mallas.forEach((malla, i) => {
+            const ruta = rutas[i];
             if (!ruta) { malla.visible = false; return; }
             malla.visible = true;
             const t = textura(ruta);
@@ -113,7 +145,7 @@ const PlanetasCarrusel = forwardRef(function PlanetasCarrusel({ texturas }, refC
         const observador = new ResizeObserver(ajustar);
         observador.observe(cont);
         ajustar();
-        aplicar(ultimas.current);
+        aplicar(ultimas.current.texturas);
 
         let raf = 0;
         const bucle = () => {
@@ -124,9 +156,11 @@ const PlanetasCarrusel = forwardRef(function PlanetasCarrusel({ texturas }, refC
                 const u = Math.min((performance.now() - estado.zoomInicio) / DURACION_INGRESAR_MS, 1);
                 zoom = 1 + (ZOOM_INGRESAR - 1) * u * u;
             }
+            const { xs: posX, ds: diametros, centro: iCentro } = ultimas.current;
             mallas.forEach((malla, i) => {
-                malla.position.set((X_PLANETAS[i] - 0.5) * estado.w, 0, 0);
-                malla.scale.setScalar(((DIAMETRO_PLANETAS[i] * estado.w) / 2) * (i === 1 ? zoom : 1));
+                if (i >= posX.length) return;
+                malla.position.set((posX[i] - 0.5) * estado.w, 0, 0);
+                malla.scale.setScalar(((diametros[i] * estado.w) / 2) * (i === iCentro ? zoom : 1));
                 malla.rotation.y += 0.004;
             });
             renderer.render(scene, camera);
@@ -167,11 +201,24 @@ export default function GalaxiaInterior({ etapa: etapaProp, galaxia: galaxiaProp
     );
     const galaxia = tituloProp ? { name: tituloProp } : galaxiaData;
     const n = planetas.length;
-    const [actual, setActual] = useState(0);
+    const modo = useModo();
+    // Si se llega desde "Volver a mundos" de un planeta, el carrusel abre en ese planeta (state.planetaUrl)
+    const ubicacion = useLocation();
+    const [actual, setActual] = useState(() => {
+        const i = planetas.findIndex((p) => p.planetUrl === (ubicacion.state && ubicacion.state.planetaUrl));
+        return i >= 0 ? i : 0;
+    });
     const carruselRef = useRef(null);
     const entrando = useRef(false);
     const temporizador = useRef(null);
     useEffect(() => () => clearTimeout(temporizador.current), []);
+
+    // Avance automático: cada 5 s pasa al siguiente planeta. Cualquier cambio de `actual` (manual o automático) reinicia la cuenta.
+    useEffect(() => {
+        if (n < 2) return undefined;
+        const id = setTimeout(() => { if (!entrando.current) setActual((a) => (a + 1) % n); }, INTERVALO_AUTO_MS);
+        return () => clearTimeout(id);
+    }, [actual, n]);
 
     // Esta pantalla fluye con el contenido (no está limitada a una sola altura): el fondo oficial es fijo y acompaña el scroll
     useEffect(() => {
@@ -190,7 +237,10 @@ export default function GalaxiaInterior({ etapa: etapaProp, galaxia: galaxiaProp
         const j = actual + d;
         return j >= 0 && j < n ? j : null;
     };
-    const indices = [vecino(-1), actual, vecino(1)];
+    // Cuántos planetas se ven a cada lado del central: el máximo del modo, o menos si no hay suficientes distintos
+    const half = n >= 3 ? Math.min(MODOS[modo].halfMax, Math.floor((n - 1) / 2)) : 1;
+    const disposicion = useMemo(() => calcularDisposicion(modo, half), [modo, half]);
+    const indices = Array.from({ length: 2 * half + 1 }, (_, k) => vecino(k - half));
     const clave = indices.join(',');
     const texturas = useMemo(
         () => indices.map((i) => (i === null || !planetas[i] ? null : planetas[i].texture)),
@@ -239,11 +289,11 @@ export default function GalaxiaInterior({ etapa: etapaProp, galaxia: galaxiaProp
             <BotonImagen className="gi-volver" src="/assets/Boton-regresar.png" etiqueta="Volver a galáxias" onClick={volverAGalaxias} />
 
             <main className="gi-contenido">
-                <h1 className="gi-titulo">Galaxia<br />{galaxia.name}</h1>
+                <h1 className="gi-titulo">Galaxia <br />{galaxia.name}</h1>
                 <p className="gi-subtitulo">{n} planetas disponibles. Elige uno para continuar.</p>
 
-                <section className="gi-carrusel" aria-label="Planetas de la galaxia">
-                    <PlanetasCarrusel ref={carruselRef} texturas={texturas} />
+                <section className="gi-carrusel" aria-label="Planetas de la galaxia" style={{ aspectRatio: `1 / ${MODOS[modo].alto}` }}>
+                    <PlanetasCarrusel ref={carruselRef} texturas={texturas} xs={disposicion.xs} ds={disposicion.ds} centro={half} />
                     <button type="button" className="gi-flecha gi-flecha--izq" onClick={() => ir(-1)} disabled={!puedeIr(-1)} data-sin-sonido aria-label="Planeta anterior">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
                     </button>
@@ -256,10 +306,10 @@ export default function GalaxiaInterior({ etapa: etapaProp, galaxia: galaxiaProp
                             key={`${k}-${i}`}
                             type="button"
                             className="gi-planeta"
-                            style={{ '--x': `${X_PLANETAS[k] * 100}%`, '--d': `${DIAMETRO_PLANETAS[k] * 100}%` }}
-                            onClick={k === 1 ? entrar : () => elegirPlaneta(i)}
+                            style={{ '--x': `${disposicion.xs[k] * 100}%`, '--d': `${disposicion.ds[k] * 100}%` }}
+                            onClick={k === half ? entrar : () => elegirPlaneta(i)}
                             data-sin-sonido
-                            aria-label={k === 1 ? `Ingresar a ${nombreBonito(planetas[i].name)}` : `Elegir ${nombreBonito(planetas[i].name)}`}
+                            aria-label={k === half ? `Ingresar a ${nombreBonito(planetas[i].name)}` : `Elegir ${nombreBonito(planetas[i].name)}`}
                         />
                     )))}
                 </section>
@@ -269,9 +319,14 @@ export default function GalaxiaInterior({ etapa: etapaProp, galaxia: galaxiaProp
                         <button
                             key={`${k}-${i}`}
                             type="button"
-                            className={`gi-etiqueta ${k === 1 ? 'gi-etiqueta--centro' : ''}`}
-                            style={{ '--x': `${X_PLANETAS[k] * 100}%` }}
-                            onClick={k === 1 ? entrar : () => elegirPlaneta(i)}
+                            className={`gi-etiqueta ${k === half ? 'gi-etiqueta--centro' : ''}`}
+                            style={{
+                                '--x': `${disposicion.xs[k] * 100}%`,
+                                '--d': `${disposicion.ds[k] * 100}%`,
+                                // justo debajo de su planeta (el centro del carrusel está a alto/2 del borde inferior)
+                                top: `${(disposicion.ds[k] / 2 - MODOS[modo].alto / 2 + MODOS[modo].sep) * 100}cqw`,
+                            }}
+                            onClick={k === half ? entrar : () => elegirPlaneta(i)}
                             data-sin-sonido
                         >
                             {partesNombre(planetas[i].name).map((t) => <span key={t}>{t}</span>)}
