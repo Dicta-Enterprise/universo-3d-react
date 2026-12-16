@@ -45,6 +45,12 @@ const OSCURIDAD = { INICIAL: 0.94, ANTES_DESTELLO: 0.78, COLOR: '#040716' };
 // ---- Órbita (segundos) y entrada --------------------------------------------------------------
 export const ORBITA = { DETENCION: 0, TRAMO: 3.4, ARRANQUE: 0.8, CENTRADO: 2.2 };   // DETENCION 0 = recorrido continuo (sin pausas); TRAMO = trayecto entre una galaxia y la siguiente; ARRANQUE = aceleración al empezar; CENTRADO = tiempo en acomodarse al centro
 export const ENTRADA = { APROXIMACION: 0.55, HUNDIMIENTO: 0.45 };   // antes 1.0 / 0.9: el cohete entra en ~1 s
+// ---- Iluminación del cohete ------------------------------------------------------------------
+// El cohete usa las luces de cada página, que son tenues y lo dejaban oscuro. Estos dos valores lo iluminan SOLO a él
+// (no se añade ninguna luz a la escena, así que las galaxias y demás elementos no cambian) y respetan sus colores:
+//   BRILLO : multiplica el color de sus materiales (1 = como antes). Más alto = más claro; con valores muy altos el blanco se quema.
+//   EMISIVO: luz propia del modelo, independiente de las luces de la página (0 = ninguna). Sube la parte oscura (sombras).
+export const ILUMINACION_COHETE = { BRILLO: 1.8, EMISIVO: 0.3 };
 const ALTO_COHETE_REL = 0.12; // alto del cohete = 12% del alto visible de la escena
 
 // Clave de la entrada actual del historial: cada navegación de React Router tiene la suya.
@@ -153,7 +159,19 @@ export function crearLlegadaCohete({ scene, camera, getGalaxias }) {
                 hijo.material = new THREE.MeshBasicMaterial({ color: 0xffffff, map: hijo.material.map || null, vertexColors: !!hijo.material.vertexColors });
                 llama.mats.push(hijo.material);
             } else {
-                hijo.material = new THREE.MeshLambertMaterial({ color: colorOriginal, map: hijo.material.map || null, vertexColors: !!hijo.material.vertexColors });
+                const viejo = hijo.material;
+                const nuevo = new THREE.MeshLambertMaterial({
+                    color: colorOriginal.clone().multiplyScalar(ILUMINACION_COHETE.BRILLO),
+                    map: viejo.map || null,
+                    vertexColors: !!viejo.vertexColors,
+                });
+                // luz propia con el mismo color/textura del material (si el color viene de los vértices no se añade para no teñirlo)
+                if (!viejo.vertexColors && ILUMINACION_COHETE.EMISIVO > 0) {
+                    nuevo.emissive = colorOriginal.clone();
+                    nuevo.emissiveIntensity = ILUMINACION_COHETE.EMISIVO;
+                    if (viejo.map) nuevo.emissiveMap = viejo.map;
+                }
+                hijo.material = nuevo;
             }
             materialesPropios.push(hijo.material);
         });

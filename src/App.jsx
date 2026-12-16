@@ -53,6 +53,7 @@ import Planeta7Mel from './pages/galaxias/SaludFisica/Planeta7Mel';
 import Planeta8Aud from './pages/galaxias/SaludFisica/Planeta8Aud';
 import Planeta1Kio from './pages/galaxias/PeligrosDigitales/Planeta1Kio';
 import Planeta2 from './pages/galaxias/PeligrosDigitales/Planeta2';
+import PlanetaInterior from './pages/galaxias/PlanetaInterior';
 import Planeta3 from './pages/galaxias/PeligrosDigitales/Planeta3';
 import Planeta4 from './pages/galaxias/PeligrosDigitales/Planeta4';
 import Planeta5 from './pages/galaxias/PeligrosDigitales/Planeta5';
@@ -162,7 +163,9 @@ function App() {
 
 
                 <Route path="/ninos/peligros_digitales/planeta_kio" element={<Planeta1Kio />} />
-                <Route path="/ninos/peligros_digitales/planeta_2" element={<Planeta2 />} />
+                <Route path="/ninos/peligros_digitales/planeta_2" element={<PlanetaInterior etapa="ninos" galaxia="peligros_digitales" planeta="planeta_2" />} />
+                {/* Página anterior de Vítreo, por si hay que compararla (se puede borrar) */}
+                <Route path="/ninos/peligros_digitales/planeta_2_anterior" element={<Planeta2 />} />
                 <Route path="/ninos/peligros_digitales/planeta_3" element={<Planeta3 />} />
                 <Route path="/ninos/peligros_digitales/planeta_4" element={<Planeta4 />} />
                 <Route path="/ninos/peligros_digitales/planeta_5" element={<Planeta5 />} />
