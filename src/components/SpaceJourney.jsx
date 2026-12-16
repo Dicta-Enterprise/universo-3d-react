@@ -89,7 +89,7 @@ export default function SpaceJourney({ startY, rutaBase, etapaIndex, cardsLayerR
         <PersonajeTarjeta3D
     modelo="/assets/demo/hijaMD.glb"
     animacion="Talk_Face_Cabeza"
-    zoom={6}
+    zoom={8}
       encuadreY={-0.80}
 />
     )}
